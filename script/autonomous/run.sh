@@ -50,6 +50,15 @@ if [ -n "${RSYNCKER_AGENT_DRY_RUN:-}" ]; then
     exit 0
 fi
 
+baseline_bin="$state_dir/baseline/rsync-tui"
+mkdir -p "$state_dir/baseline"
+if CARGO_TARGET_DIR="$target_dir" cargo build --release --locked >>"$state_dir/agent.log" 2>&1; then
+    cp "$target_dir/release/rsync-tui" "$baseline_bin"
+else
+    log "Aviso: build release da $integration_branch falhou; profiling sem baseline."
+    rm -f "$baseline_bin"
+fi
+
 script/workflow/worktree.sh create "$agent" "$slug"
 worktree="$root/.worktrees/$agent-$slug"
 
@@ -58,6 +67,7 @@ prompt=${prompt//'{{SLUG}}'/$slug}
 prompt=${prompt//'{{ITEM}}'/$item}
 prompt=${prompt//'{{WORKTREE}}'/$worktree}
 prompt=${prompt//'{{TARGET_DIR}}'/$target_dir}
+prompt=${prompt//'{{BASELINE_BIN}}'/$baseline_bin}
 
 report="$state_dir/$(date +%F)-$slug.md"
 
