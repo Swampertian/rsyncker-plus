@@ -109,6 +109,7 @@ fn same_place(a: &Job, b: &Job) -> bool {
 }
 
 fn save(paths: &Paths, exe: &Path, job: Job, original: Option<&Job>, confirm: &Confirm, json: bool) -> Result<()> {
+    job.check_on_change()?;
     let job = manage::prepare(job)?;
     let target = remote_target(&job);
     if confirm.dry_run {

@@ -268,3 +268,17 @@ fn local_job_has_no_host_to_trust() {
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("é local"));
 }
+
+#[test]
+fn cli_rejects_on_change_with_remote_source() {
+    let cli = Cli::new();
+    let destination = cli.root.path().join("dst").to_string_lossy().to_string();
+    let added = cli.run(&["add", "nas:/dados", "--to", &destination, "--name", "puxar", "--on-change"]);
+    assert!(!added.status.success());
+    assert!(String::from_utf8_lossy(&added.stderr).contains(rsync_tui::job::ON_CHANGE_REMOTE));
+    assert!(!cli.root.path().join("config/rsync-tui/jobs/puxar.toml").exists());
+
+    let edited = cli.run(&["edit", "fotos", "--source", "nas:/dados", "--on-change", "true"]);
+    assert!(!edited.status.success());
+    assert!(String::from_utf8_lossy(&edited.stderr).contains(rsync_tui::job::ON_CHANGE_REMOTE));
+}
