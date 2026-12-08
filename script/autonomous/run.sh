@@ -4,6 +4,9 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 state_dir=${XDG_STATE_HOME:-$HOME/.local/state}/rsyncker-agent
 budget=${RSYNCKER_AGENT_BUDGET_USD:-10}
+model=${RSYNCKER_AGENT_MODEL:-claude-sonnet-5-5}
+effort=${RSYNCKER_AGENT_EFFORT:-low}
+time_limit_min=${RSYNCKER_AGENT_TIME_LIMIT_MIN:-120}
 integration_branch=${RSYNC_TUI_INTEGRATION_BRANCH:-main}
 agent=auto
 target_dir="$root/target/agent-$agent"
@@ -19,6 +22,10 @@ log() {
     printf '%s %s\n' "$(date '+%F %T')" "$*" | tee -a "$state_dir/agent.log"
 }
 
+last_subject() {
+    git log -1 --format=%s "$integration_branch..feat/$1" 2>/dev/null || true
+}
+
 cd "$root"
 
 if [ ! -f ROADMAP.md ]; then
@@ -31,24 +38,43 @@ if [ "$(git branch --show-current)" != "$integration_branch" ]; then
     exit 1
 fi
 
+mapfile -t open_items < <(grep -E '^- \[ \] `[a-z0-9-]+`' ROADMAP.md)
+
 slug=
 item=
-while IFS= read -r line; do
+mode=
+for line in "${open_items[@]}"; do
     candidate=$(printf '%s\n' "$line" | sed -E 's/^- \[ \] `([a-z0-9-]+)`.*/\1/')
     if git show-ref --verify --quiet "refs/heads/feat/$candidate"; then
-        continue
+        case "$(last_subject "$candidate")" in
+            "wip: progress:"*)
+                slug=$candidate
+                item=$line
+                mode=resume
+                break
+                ;;
+        esac
     fi
-    slug=$candidate
-    item=$line
-    break
-done < <(grep -E '^- \[ \] `[a-z0-9-]+`' ROADMAP.md)
+done
 
 if [ -z "$slug" ]; then
-    log "Nada a fazer: todos os itens estão feitos ou aguardando revisão."
+    for line in "${open_items[@]}"; do
+        candidate=$(printf '%s\n' "$line" | sed -E 's/^- \[ \] `([a-z0-9-]+)`.*/\1/')
+        if ! git show-ref --verify --quiet "refs/heads/feat/$candidate"; then
+            slug=$candidate
+            item=$line
+            mode=new
+            break
+        fi
+    done
+fi
+
+if [ -z "$slug" ]; then
+    log "Nada a fazer: todos os itens estão feitos, aguardando revisão ou bloqueados."
     exit 0
 fi
 
-log "Tarefa escolhida: $slug"
+log "Tarefa escolhida: $slug ($mode)"
 
 if [ -n "${RSYNCKER_AGENT_DRY_RUN:-}" ]; then
     printf '%s\n' "$item"
@@ -64,8 +90,20 @@ else
     rm -f "$baseline_bin"
 fi
 
-script/workflow/worktree.sh create "$agent" "$slug"
 worktree="$root/.worktrees/$agent-$slug"
+if [ "$mode" = new ]; then
+    script/workflow/worktree.sh create "$agent" "$slug"
+elif [ ! -d "$worktree" ]; then
+    git worktree add "$worktree" "feat/$slug"
+fi
+
+if [ "$mode" = resume ]; then
+    history=$(git log --reverse --format='### %h %s%n%n%b' "$integration_branch..feat/$slug")
+else
+    history="Nenhum: tarefa nova."
+fi
+
+deadline=$(date -d "+$((time_limit_min - 15)) minutes" '+%H:%M')
 
 prompt=$(cat "$root/script/autonomous/prompt.md")
 prompt=${prompt//'{{SLUG}}'/$slug}
@@ -73,14 +111,19 @@ prompt=${prompt//'{{ITEM}}'/$item}
 prompt=${prompt//'{{WORKTREE}}'/$worktree}
 prompt=${prompt//'{{TARGET_DIR}}'/$target_dir}
 prompt=${prompt//'{{BASELINE_BIN}}'/$baseline_bin}
+prompt=${prompt//'{{BUDGET}}'/$budget}
+prompt=${prompt//'{{DEADLINE}}'/$deadline}
+prompt=${prompt//'{{HISTORY}}'/$history}
 
-report="$state_dir/$(date +%F)-$slug.md"
+report="$state_dir/$(date +%F-%H%M)-$slug.md"
 
 set +e
 (
     cd "$worktree"
-    printf '%s\n' "$prompt" | CARGO_TARGET_DIR="$target_dir" claude -p \
+    printf '%s\n' "$prompt" | CARGO_TARGET_DIR="$target_dir" timeout --signal=INT --kill-after=2m "${time_limit_min}m" claude -p \
         --permission-mode auto \
+        --model "$model" \
+        --effort "$effort" \
         --max-budget-usd "$budget" \
         --disallowedTools \
             "Bash(git push:*)" \
@@ -95,20 +138,29 @@ set +e
 status=$?
 set -e
 
+if [ -n "$(git -C "$worktree" status --porcelain)" ]; then
+    git -C "$worktree" add -A
+    git -C "$worktree" commit -q -m "wip: progress: $slug saved by runner" \
+        -m "Run stopped by time or budget limit (claude exit $status) with uncommitted changes. Review the diff of this commit and continue from it."
+    printf '\nRunner salvou alterações não commitadas como wip: progress.\n' >> "$report"
+fi
+
 commits=$(git rev-list --count "$integration_branch..feat/$slug")
 last=$(git log -1 --format=%s "feat/$slug")
 
 {
     printf '\n---\n'
+    printf 'Modo: %s\n' "$mode"
+    printf 'Modelo: %s (effort %s)\n' "$model" "$effort"
     printf 'Saída do claude: %s\n' "$status"
     printf 'Commits na branch feat/%s: %s\n' "$slug" "$commits"
     printf 'Último commit: %s\n' "$last"
 } >> "$report"
 
-if [ "$commits" -gt 0 ] && [ "${last#wip: blocked:}" = "$last" ]; then
+if [ "$commits" -gt 0 ] && [ "${last#wip:}" = "$last" ]; then
     sed -i "s/^- \[ \] \`$slug\`/- [x] \`$slug\`/" ROADMAP.md
     printf 'ROADMAP.md: %s marcado como feito (aguardando sua revisão)\n' "$slug" >> "$report"
 fi
 
 ln -sf "$report" "$state_dir/latest.md"
-log "Fim de $slug: saída $status, $commits commit(s). Relatório: $report"
+log "Fim de $slug: saída $status, $commits commit(s), último: $last. Relatório: $report"
