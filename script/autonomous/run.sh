@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/../.." && pwd)
+state_dir=${XDG_STATE_HOME:-$HOME/.local/state}/rsyncker-agent
+budget=${RSYNCKER_AGENT_BUDGET_USD:-10}
+integration_branch=${RSYNC_TUI_INTEGRATION_BRANCH:-main}
+agent=auto
+target_dir="$root/target/agent-$agent"
+
+mkdir -p "$state_dir"
+exec 9>"$state_dir/lock"
+if ! flock -n 9; then
+    echo "Outra execução em andamento." >&2
+    exit 0
+fi
+
+log() {
+    printf '%s %s\n' "$(date '+%F %T')" "$*" | tee -a "$state_dir/agent.log"
+}
+
+cd "$root"
+
+if [ "$(git branch --show-current)" != "$integration_branch" ]; then
+    log "Abortado: checkout principal não está em $integration_branch."
+    exit 1
+fi
+
+slug=
+item=
+while IFS= read -r line; do
+    candidate=$(printf '%s\n' "$line" | sed -E 's/^- \[ \] `([a-z0-9-]+)`.*/\1/')
+    if git show-ref --verify --quiet "refs/heads/feat/$candidate"; then
+        continue
+    fi
+    slug=$candidate
+    item=$line
+    break
+done < <(grep -E '^- \[ \] `[a-z0-9-]+`' ROADMAP.md)
+
+if [ -z "$slug" ]; then
+    log "Nada a fazer: todos os itens estão feitos ou aguardando revisão."
+    exit 0
+fi
+
+log "Tarefa escolhida: $slug"
+
+if [ -n "${RSYNCKER_AGENT_DRY_RUN:-}" ]; then
+    printf '%s\n' "$item"
+    exit 0
+fi
+
+script/workflow/worktree.sh create "$agent" "$slug"
+worktree="$root/.worktrees/$agent-$slug"
+
+prompt=$(cat "$root/script/autonomous/prompt.md")
+prompt=${prompt//'{{SLUG}}'/$slug}
+prompt=${prompt//'{{ITEM}}'/$item}
+prompt=${prompt//'{{WORKTREE}}'/$worktree}
+prompt=${prompt//'{{TARGET_DIR}}'/$target_dir}
+
+report="$state_dir/$(date +%F)-$slug.md"
+
+set +e
+(
+    cd "$worktree"
+    printf '%s\n' "$prompt" | CARGO_TARGET_DIR="$target_dir" claude -p \
+        --permission-mode auto \
+        --max-budget-usd "$budget" \
+        --disallowedTools \
+            "Bash(git push:*)" \
+            "Bash(git merge:*)" \
+            "Bash(git rebase:*)" \
+            "Bash(git reset:*)" \
+            "Bash(git checkout:*)" \
+            "Bash(git switch:*)" \
+            "Bash(git worktree:*)" \
+            "Bash(script/workflow/worktree.sh:*)"
+) > "$report" 2>&1
+status=$?
+set -e
+
+commits=$(git rev-list --count "$integration_branch..feat/$slug")
+last=$(git log -1 --format=%s "feat/$slug")
+
+{
+    printf '\n---\n'
+    printf 'Saída do claude: %s\n' "$status"
+    printf 'Commits na branch feat/%s: %s\n' "$slug" "$commits"
+    printf 'Último commit: %s\n' "$last"
+} >> "$report"
+
+ln -sf "$report" "$state_dir/latest.md"
+log "Fim de $slug: saída $status, $commits commit(s). Relatório: $report"
