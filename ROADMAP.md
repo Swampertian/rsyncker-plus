@@ -38,8 +38,12 @@ Formato de cada item: `- [ ] \`slug\` — descrição. Aceite: critério.`
 
 - [ ] `tray-icon` — Ícone na bandeja (StatusNotifierItem, crate `ksni`). Aceite: subcomando `tray` mostra estado dos jobs (ok, falha, rodando), ações "rodar agora" e "abrir TUI"; atualiza ao mudar o estado; arquivo de autostart instalável; teste do modelo de menu sem D-Bus. Validação visual fica com o dono.
 
+## Marco 5: celular
+
+- [ ] `phone-preset` — Preset "Celular (Termux)" no formulário. Aceite: escolher o preset preenche origem `ssh://`, porta 8022, caminho `/storage/emulated/0/DCIM` e modo cópia; teste do preenchimento na TUI e flag equivalente na CLI.
+- [ ] `on-connect-trigger` — Gatilho "ao conectar" para origem remota. Aceite: detecção por sondagem periódica via timer do systemd (conexão TCP na porta do ssh, intervalo configurável, padrão 5 min); o job roda quando o host passa de inacessível para acessível e no máximo uma vez por janela de cooldown; teste da transição de estado com sonda falsa.
+
 ## Fora da execução autônoma
 
 Testes ponta a ponta (lacuna 9, adiado), migração de nome, passphrase via
-ssh-agent, macOS, preset de celular, gatilho "ao conectar", descoberta via
-Tailscale, snapshot com `--link-dest`, notificações, restauração, backend cron.
+ssh-agent, macOS, descoberta via Tailscale, snapshot com `--link-dest`, notificações, restauração, backend cron.
