@@ -21,6 +21,11 @@ log() {
 
 cd "$root"
 
+if [ ! -f ROADMAP.md ]; then
+    log "Abortado: ROADMAP.md não encontrado em $root."
+    exit 1
+fi
+
 if [ "$(git branch --show-current)" != "$integration_branch" ]; then
     log "Abortado: checkout principal não está em $integration_branch."
     exit 1
@@ -99,6 +104,11 @@ last=$(git log -1 --format=%s "feat/$slug")
     printf 'Commits na branch feat/%s: %s\n' "$slug" "$commits"
     printf 'Último commit: %s\n' "$last"
 } >> "$report"
+
+if [ "$commits" -gt 0 ] && [ "${last#wip: blocked:}" = "$last" ]; then
+    sed -i "s/^- \[ \] \`$slug\`/- [x] \`$slug\`/" ROADMAP.md
+    printf 'ROADMAP.md: %s marcado como feito (aguardando sua revisão)\n' "$slug" >> "$report"
+fi
 
 ln -sf "$report" "$state_dir/latest.md"
 log "Fim de $slug: saída $status, $commits commit(s). Relatório: $report"

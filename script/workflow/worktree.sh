@@ -46,7 +46,7 @@ case "$command" in
             mkdir -p .worktrees
             git worktree add -b "$branch" "$path" HEAD
         elif [ "$command" = integrate ]; then
-            integration_branch=${RSYNC_TUI_INTEGRATION_BRANCH:-master}
+            integration_branch=${RSYNC_TUI_INTEGRATION_BRANCH:-main}
             if [ "$(git branch --show-current)" != "$integration_branch" ]; then
                 printf 'Erro: execute a integração no checkout da branch %s.\n' "$integration_branch" >&2
                 exit 1
