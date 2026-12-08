@@ -9,24 +9,26 @@ Formato de cada item: `- [ ] \`slug\` — descrição. Aceite: critério.`
 - Um item com branch `feat/<slug>` existente está aguardando revisão ou
   bloqueado: o agente pula para o próximo.
 - O agente pega o primeiro item pendente, de cima para baixo.
+- Testes: apenas unitários. Funções puras com entradas montadas no teste; sem
+  processos externos, rede, containers ou binários falsos no PATH.
 
 ## Marco 1: formulário e remoto
 
 - [ ] `lock-onchange-remote` — Travar "Ao alterar" quando a origem for remota (lacuna 1). Aceite: teste prova que job remoto com on-change é rejeitado na TUI e na CLI com mensagem clara.
 - [ ] `key-field-validation` — Dica e validação do campo Chave/senha (lacuna 2). Aceite: teste prova que path inexistente é rejeitado e que texto que não parece path recebe aviso.
 - [ ] `skip-unreachable` — Origem remota inacessível vira "pulado", não erro (lacuna 12). Aceite: teste prova que host inacessível gera status "pulado".
-- [ ] `test-connection` — Testar conexão antes de salvar (lacuna 3). Aceite: comando `test-connection <job>` na CLI e ação no formulário; teste com `ssh` falso no PATH; falha de autenticação sugere `ssh-copy-id`.
-- [ ] `remote-browser` — Navegar pastas do remoto na TUI em vez de digitar o caminho. Aceite: após escolher o aparelho na descoberta, lista a raiz (módulos no daemon, home no SSH) via `rsync --list-only`; mostra só pastas, ordenadas; Enter entra, Backspace volta, tecla de seleção preenche origem ou destino; busca preguiçosa por nível com cache em memória; roda em background com timeout e sem prompt de senha; erro de autenticação usa `remote::explain`; teste do parser da saída do `--list-only` e da navegação com rsync falso no PATH.
+- [ ] `test-connection` — Testar conexão antes de salvar (lacuna 3). Aceite: comando `test-connection <job>` na CLI e ação no formulário; testes unitários da interpretação da saída e do código de saída do ssh; falha de autenticação sugere `ssh-copy-id`.
+- [ ] `remote-browser` — Navegar pastas do remoto na TUI em vez de digitar o caminho. Aceite: após escolher o aparelho na descoberta, lista a raiz (módulos no daemon, home no SSH) via `rsync --list-only`; mostra só pastas, ordenadas; Enter entra, Backspace volta, tecla de seleção preenche origem ou destino; busca preguiçosa por nível com cache em memória; roda em background com timeout e sem prompt de senha; erro de autenticação usa `remote::explain`; testes unitários do parser da saída do `--list-only` e do estado de navegação.
 
 ## Marco 2: robustez
 
 - [ ] `rsync-version-check` — Checar `rsync --version` no início (lacuna 11). Aceite: teste prova que versão < 3.1 e openrsync geram erro legível.
-- [ ] `systemd-compat` — Garantir que as units geradas são válidas. Aceite: teste gera units de job local, remoto e watch num diretório temporário e roda `systemd-analyze --user verify` nelas (pula com aviso se o comando não existir); versão mínima do systemd documentada a partir das diretivas usadas.
-- [ ] `systemd-compat-matrix` — Testar units em várias versões do systemd. Aceite: script em `script/` que, via podman, roda `systemd-analyze verify` nas units geradas em Debian 11, Ubuntu 22.04, Ubuntu 24.04 e Fedora atual; fora do `check.sh`; resultado por distro impresso em tabela.
+- [ ] `systemd-compat` — Garantir que as units geradas são válidas. Aceite: teste unitário confere que as units geradas para job local, remoto e watch só usam diretivas de uma lista suportada; versão mínima do systemd documentada a partir dessa lista.
+- [ ] `systemd-compat-matrix` — Testar units em várias versões do systemd. Aceite: ferramenta manual (não é teste) em `script/` que, via podman, roda `systemd-analyze verify` nas units geradas em Debian 11, Ubuntu 22.04, Ubuntu 24.04 e Fedora atual; fora do `check.sh`; resultado por distro impresso em tabela.
 - [ ] `linger-check` — Detectar linger desativado (lacuna 10). Aceite: teste prova que saída de `loginctl` sem linger gera aviso com o comando de ativação.
-- [ ] `empty-mountpoint` — Detectar ponto de montagem vazio. Aceite: teste prova que destino no mesmo filesystem do diretório pai aborta o run.
+- [ ] `empty-mountpoint` — Detectar ponto de montagem vazio. Aceite: teste unitário da decisão: mesmo dispositivo que o diretório pai aborta o run.
 - [ ] `doctor` — Comando `doctor`. Aceite: reúne versão do rsync, versão do systemd, linger, limite do inotify e ssh; saída humana e `--json`; teste por checagem.
-- [ ] `uninstall` — Comando `uninstall` (lacuna 8). Aceite: teste prova que remove units e estado; config só sai com flag explícita.
+- [ ] `uninstall` — Comando `uninstall` (lacuna 8). Aceite: teste unitário da lista de arquivos a remover: units e estado sempre; config só com flag explícita.
 - [ ] `logs-screen` — Tela de logs. Aceite: tecla `l` mostra `journalctl --user` do job selecionado; teste da montagem do comando e do filtro.
 
 ## Marco 3: repo público
