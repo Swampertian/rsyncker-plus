@@ -22,8 +22,9 @@ qualquer coisa. Não refaça o que já está pronto.
 Limites desta execução:
 
 - Orçamento: US$ {{BUDGET}}. Ao estourar, a execução é cortada sem aviso.
-- Prazo: {{DEADLINE}} (hora local). Confira com `date` entre etapas. Depois do
-  prazo a execução é cortada.
+- Prazo: {{DEADLINE}} (hora local). Confira com `date` entre etapas. Logo
+  depois do prazo a execução é cortada. A janela é curta: prefira fatias
+  pequenas e commits `wip: progress:` frequentes.
 - Você não vê quanto já gastou. Por isso trabalhe em fatias e salve cedo.
 
 Como salvar progresso:
@@ -32,7 +33,7 @@ Como salvar progresso:
   assunto `wip: progress: <resumo curto em inglês>` e corpo com três seções:
   `Done:`, `Next:` e `Notes:` (decisões, armadilhas, arquivos-chave). Esse corpo
   é o que a próxima execução vai ler; escreva para quem não viu esta sessão.
-- Prazo a menos de 15 minutos, ou a tarefa claramente não cabe no que resta:
+- Prazo a menos de {{MARGIN}} minutos, ou a tarefa claramente não cabe no que resta:
   faça o commit `wip: progress:` agora e encerre com o relatório.
 - Um commit `wip: progress:` não precisa passar no `check.sh`.
 
