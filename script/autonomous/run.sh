@@ -3,10 +3,10 @@ set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 state_dir=${XDG_STATE_HOME:-$HOME/.local/state}/rsyncker-agent
-budget=${RSYNCKER_AGENT_BUDGET_USD:-10}
+budget=${RSYNCKER_AGENT_BUDGET_USD:-2}
 model=${RSYNCKER_AGENT_MODEL:-claude-sonnet-5-5}
 effort=${RSYNCKER_AGENT_EFFORT:-low}
-time_limit_min=${RSYNCKER_AGENT_TIME_LIMIT_MIN:-120}
+time_limit_min=${RSYNCKER_AGENT_TIME_LIMIT_MIN:-25}
 integration_branch=${RSYNC_TUI_INTEGRATION_BRANCH:-main}
 agent=auto
 target_dir="$root/target/agent-$agent"
@@ -36,6 +36,10 @@ fi
 if [ "$(git branch --show-current)" != "$integration_branch" ]; then
     log "Abortado: checkout principal não está em $integration_branch."
     exit 1
+fi
+
+if [ -z "${RSYNCKER_AGENT_DRY_RUN:-}" ]; then
+    script/autonomous/rebase.sh >>"$state_dir/agent.log" 2>&1 || log "Aviso: alguma branch não foi rebaseada; veja agent.log."
 fi
 
 mapfile -t open_items < <(grep -E '^- \[ \] `[a-z0-9-]+`' ROADMAP.md)
@@ -103,7 +107,8 @@ else
     history="Nenhum: tarefa nova."
 fi
 
-deadline=$(date -d "+$((time_limit_min - 15)) minutes" '+%H:%M')
+margin_min=$(( time_limit_min / 5 > 2 ? time_limit_min / 5 : 2 ))
+deadline=$(date -d "+$((time_limit_min - margin_min)) minutes" '+%H:%M')
 
 prompt=$(cat "$root/script/autonomous/prompt.md")
 prompt=${prompt//'{{SLUG}}'/$slug}
@@ -113,6 +118,7 @@ prompt=${prompt//'{{TARGET_DIR}}'/$target_dir}
 prompt=${prompt//'{{BASELINE_BIN}}'/$baseline_bin}
 prompt=${prompt//'{{BUDGET}}'/$budget}
 prompt=${prompt//'{{DEADLINE}}'/$deadline}
+prompt=${prompt//'{{MARGIN}}'/$margin_min}
 prompt=${prompt//'{{HISTORY}}'/$history}
 
 report="$state_dir/$(date +%F-%H%M)-$slug.md"
