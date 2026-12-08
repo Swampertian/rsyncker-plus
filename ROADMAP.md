@@ -16,6 +16,7 @@ Formato de cada item: `- [ ] \`slug\` — descrição. Aceite: critério.`
 - [ ] `key-field-validation` — Dica e validação do campo Chave/senha (lacuna 2). Aceite: teste prova que path inexistente é rejeitado e que texto que não parece path recebe aviso.
 - [ ] `skip-unreachable` — Origem remota inacessível vira "pulado", não erro (lacuna 12). Aceite: teste prova que host inacessível gera status "pulado".
 - [ ] `test-connection` — Testar conexão antes de salvar (lacuna 3). Aceite: comando `test-connection <job>` na CLI e ação no formulário; teste com `ssh` falso no PATH; falha de autenticação sugere `ssh-copy-id`.
+- [ ] `remote-browser` — Navegar pastas do remoto na TUI em vez de digitar o caminho. Aceite: após escolher o aparelho na descoberta, lista a raiz (módulos no daemon, home no SSH) via `rsync --list-only`; mostra só pastas, ordenadas; Enter entra, Backspace volta, tecla de seleção preenche origem ou destino; busca preguiçosa por nível com cache em memória; roda em background com timeout e sem prompt de senha; erro de autenticação usa `remote::explain`; teste do parser da saída do `--list-only` e da navegação com rsync falso no PATH.
 
 ## Marco 2: robustez
 
