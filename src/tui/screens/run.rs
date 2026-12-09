@@ -124,6 +124,7 @@ fn status_lines(view: &RunView) -> Vec<Line<'static>> {
             let headline = match state.outcome {
                 Outcome::Success => Line::from(" ✓ concluído").green().bold(),
                 Outcome::Warning => Line::from(" ! concluído com avisos").yellow().bold(),
+                Outcome::Skipped => Line::from(format!(" ↷ pulado: {}", state.message.clone().unwrap_or_default())).dark_gray().bold(),
                 Outcome::Failed => Line::from(format!(" ✗ falhou: {}", state.message.clone().unwrap_or_default())).red().bold(),
             };
             vec![headline, Line::from(totals)]

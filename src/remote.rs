@@ -281,7 +281,28 @@ pub fn check_dir(remote: &Remote, path: &Path) -> Result<()> {
     if stderr.contains("No such file or directory") {
         bail!("pasta remota não existe: {} (crie a pasta antes)", remote.label(path));
     }
-    bail!("{}", explain(&stderr).unwrap_or_else(|| last_line(&stderr)))
+    let message = explain(&stderr).unwrap_or_else(|| last_line(&stderr));
+    if is_unreachable(&stderr) {
+        return Err(Unreachable(message).into());
+    }
+    bail!("{message}")
+}
+
+#[derive(Debug)]
+pub struct Unreachable(pub String);
+
+impl std::fmt::Display for Unreachable {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+impl std::error::Error for Unreachable {}
+
+pub fn is_unreachable(stderr: &str) -> bool {
+    ["Could not resolve hostname", "Connection refused", "No route to host", "timed out", "Network is unreachable", "Connection closed by"]
+        .iter()
+        .any(|pattern| stderr.contains(pattern))
 }
 
 pub fn explain(stderr: &str) -> Option<String> {

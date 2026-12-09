@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 pub enum Outcome {
     Success,
     Warning,
+    Skipped,
     Failed,
 }
 

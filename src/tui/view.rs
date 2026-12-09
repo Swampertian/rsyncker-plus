@@ -45,6 +45,7 @@ pub fn status_label(status: Status) -> (&'static str, Style) {
         Status::Never => ("· nunca", Style::new().fg(Color::DarkGray)),
         Status::Last(Outcome::Success) => ("✓ ok", Style::new().fg(Color::Green)),
         Status::Last(Outcome::Warning) => ("! aviso", Style::new().fg(Color::Yellow)),
+        Status::Last(Outcome::Skipped) => ("↷ pulado", Style::new().fg(Color::DarkGray)),
         Status::Last(Outcome::Failed) => ("✗ erro", Style::new().fg(Color::Red)),
     }
 }

@@ -18,6 +18,7 @@ pub enum Status {
     Never,
     Success,
     Warning,
+    Skipped,
     Failed,
 }
 
@@ -33,6 +34,7 @@ impl Status {
             None => Status::Never,
             Some(Outcome::Success) => Status::Success,
             Some(Outcome::Warning) => Status::Warning,
+            Some(Outcome::Skipped) => Status::Skipped,
             Some(Outcome::Failed) => Status::Failed,
         }
     }
@@ -44,6 +46,7 @@ impl Status {
             Status::Never => "nunca rodou",
             Status::Success => "ok",
             Status::Warning => "avisos",
+            Status::Skipped => "pulado",
             Status::Failed => "falhou",
         }
     }
