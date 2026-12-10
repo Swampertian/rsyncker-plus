@@ -40,6 +40,11 @@ pub enum Command {
         /// Nome do job.
         job: String,
     },
+    /// Testa o acesso ao lado remoto de um job, sem copiar nada.
+    TestConnection {
+        /// Nome do job.
+        job: String,
+    },
     /// Observa a origem de um job e dispara runs quando algo muda (usado pelo systemd).
     Watch {
         /// Nome do job.

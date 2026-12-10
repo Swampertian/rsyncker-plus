@@ -1,3 +1,7 @@
+use std::rc::Rc;
+use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::thread;
+
 use anyhow::{Context, Result, bail};
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -6,6 +10,7 @@ use ratatui::style::{Color, Modifier, Style, Stylize};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Clear, Paragraph};
 
+use crate::connection;
 use crate::job::{self, Job, Mode, Schedule};
 use crate::paths::{expand_home, shorten_home};
 use crate::remote;
@@ -35,6 +40,7 @@ pub enum FormEvent {
     Cancel,
     Submit,
     Discover,
+    Test,
 }
 
 #[derive(Debug, Clone)]
@@ -51,6 +57,8 @@ pub struct JobForm {
     pub bwlimit: TextInput,
     pub focus: usize,
     pub error: Option<String>,
+    pub notice: Option<String>,
+    testing: Option<Rc<Receiver<Result<String, String>>>>,
     name_edited: bool,
 }
 
@@ -69,6 +77,8 @@ impl JobForm {
             bwlimit: TextInput::default(),
             focus: 0,
             error: None,
+            notice: None,
+            testing: None,
             name_edited: false,
         }
     }
@@ -87,6 +97,8 @@ impl JobForm {
             bwlimit: TextInput::new(&job.bwlimit_kbps.map(|v| v.to_string()).unwrap_or_default()),
             focus: 0,
             error: None,
+            notice: None,
+            testing: None,
             name_edited: true,
         }
     }
@@ -105,6 +117,7 @@ impl JobForm {
             KeyCode::Esc => return FormEvent::Cancel,
             KeyCode::Char('s') if ctrl => return FormEvent::Submit,
             KeyCode::F(2) if self.picks_endpoint() => return FormEvent::Discover,
+            KeyCode::F(3) => return FormEvent::Test,
             KeyCode::Enter if self.focus == FIELDS.len() - 1 => return FormEvent::Submit,
             KeyCode::Enter | KeyCode::Tab | KeyCode::Down => self.move_focus(1),
             KeyCode::BackTab | KeyCode::Up => self.move_focus(-1),
@@ -117,7 +130,47 @@ impl JobForm {
         matches!(self.focused(), Field::Source | Field::Destination)
     }
 
+    pub fn start_test(&mut self) {
+        self.clear_test();
+        self.error = None;
+        let job = match self.to_job() {
+            Ok(job) => job,
+            Err(error) => {
+                self.error = Some(format!("{error:#}"));
+                return;
+            }
+        };
+        let (sender, receiver) = mpsc::channel();
+        thread::spawn(move || {
+            let _ = sender.send(connection::test(&job).map_err(|error| format!("{error:#}")));
+        });
+        self.testing = Some(Rc::new(receiver));
+        self.notice = Some("testando conexão…".to_string());
+    }
+
+    pub fn update(&mut self) {
+        let Some(receiver) = &self.testing else {
+            return;
+        };
+        let result = match receiver.try_recv() {
+            Ok(result) => result,
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => Err("teste interrompido".to_string()),
+        };
+        self.clear_test();
+        match result {
+            Ok(message) => self.notice = Some(message),
+            Err(error) => self.error = Some(error),
+        }
+    }
+
+    fn clear_test(&mut self) {
+        self.testing = None;
+        self.notice = None;
+    }
+
     pub fn set_focused(&mut self, value: &str) {
+        self.clear_test();
         match self.focused() {
             Field::Source => {
                 self.source.set(value);
@@ -146,6 +199,7 @@ impl JobForm {
     fn edit_field(&mut self, key: KeyEvent) {
         let forward = matches!(key.code, KeyCode::Right | KeyCode::Char(' '));
         let backward = key.code == KeyCode::Left;
+        let before = (self.source.value().to_string(), self.destination.value().to_string(), self.credential.value().to_string());
         match self.focused() {
             Field::Mode if forward || backward => {
                 self.mode = match self.mode {
@@ -184,6 +238,9 @@ impl JobForm {
             Field::Bwlimit => {
                 self.bwlimit.handle(key);
             }
+        }
+        if before != (self.source.value().to_string(), self.destination.value().to_string(), self.credential.value().to_string()) {
+            self.clear_test();
         }
     }
 
@@ -261,7 +318,7 @@ impl Default for JobForm {
 const LABEL_WIDTH: u16 = 14;
 
 pub fn render(frame: &mut Frame, form: &JobForm, hits: &mut Hits) {
-    let area = centered(frame.area(), 84, 23);
+    let area = centered(frame.area(), 84, 25);
     let title = if form.is_new() { " Novo job " } else { " Editar job " };
     let block = Block::bordered().title(title).border_style(Style::new().fg(Color::Cyan));
     let inner = block.inner(area);
@@ -306,16 +363,20 @@ pub fn render(frame: &mut Frame, form: &JobForm, hits: &mut Hits) {
     if let Some(warning) = form.credential_warning() {
         lines.push(Line::from(format!("⚠ {warning}")).yellow());
     }
+    if let Some(notice) = &form.notice {
+        lines.push(Line::from(notice.clone()).green());
+    }
     if let Some(error) = &form.error {
-        lines.push(Line::from(format!("✗ {error}")).red());
+        lines.extend(format!("✗ {error}").lines().map(|line| Line::from(line.to_string()).red()));
     }
 
     let help_area = Rect { y: inner.y + inner.height.saturating_sub(1), height: 1, ..inner };
     frame.render_widget(Paragraph::new(lines), inner);
     let items = [
-        ("Tab/↑↓", "campos", None),
-        ("←→/espaço", "opções", None),
+        ("Tab", "campos", None),
+        ("←→", "opções", None),
         ("F2", "rede", Some(Target::Discover)),
+        ("F3", "testar", Some(Target::Test)),
         ("Ctrl+S", "salvar", Some(Target::Submit)),
         ("Esc", "cancelar", Some(Target::Cancel)),
     ];

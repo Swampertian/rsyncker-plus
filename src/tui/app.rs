@@ -183,6 +183,7 @@ impl App {
                 }
             }
             Screen::Discover(view) => view.update(),
+            Screen::Form(form) => form.update(),
             _ => {}
         }
     }
@@ -237,6 +238,7 @@ impl App {
                 FormEvent::Cancel => self.back(),
                 FormEvent::Submit => self.submit_form(),
                 FormEvent::Discover => self.open_discover(),
+                FormEvent::Test => form.start_test(),
             },
             Screen::Discover(view) => match key.code {
                 KeyCode::Up | KeyCode::Char('k') => view.move_by(-1),
@@ -375,6 +377,11 @@ impl App {
             }
             Target::Submit => self.submit_form(),
             Target::Discover => self.open_discover(),
+            Target::Test => {
+                if let Screen::Form(form) = &mut self.screen {
+                    form.start_test();
+                }
+            }
             Target::Cancel | Target::Reject => self.back(),
             Target::Confirm => self.yes(),
         }

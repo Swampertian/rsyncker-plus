@@ -7,6 +7,7 @@ use serde::Serialize;
 use serde_json::json;
 
 use crate::cli::{Changes, Cli, Command, Confirm};
+use crate::connection;
 use crate::daemon::{runner, watch};
 use crate::discover;
 use crate::hostkey;
@@ -35,6 +36,16 @@ pub fn execute(cli: Cli, paths: Paths, exe: PathBuf) -> Result<()> {
             let job = Job::load(&paths.jobs, &job)?;
             job.validate()?;
             preview(&job, &job.name, json)
+        }
+        Command::TestConnection { job } => {
+            let job = Job::load(&paths.jobs, &job)?;
+            job.validate()?;
+            let message = connection::test(&job)?;
+            if json {
+                return print_json(&json!({ "job": job.name, "ok": true, "message": message }));
+            }
+            println!("{message}");
+            Ok(())
         }
         Command::Watch { job } => watch::run(&paths, &job),
         Command::Add { source, to, mode, schedule, name, excludes, bwlimit, on_change, key, confirm } => {
