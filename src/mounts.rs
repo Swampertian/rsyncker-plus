@@ -53,3 +53,14 @@ pub fn ensure_mounted(job: &Job) -> Result<()> {
     }
     Ok(())
 }
+
+pub fn ensure_previous_mounted(job: &Job, previous: &[PathBuf]) -> Result<()> {
+    for point in previous {
+        let inside =
+            [(Side::Source, &job.source), (Side::Destination, &job.destination)].into_iter().any(|(side, path)| job.is_local(side) && path.starts_with(point));
+        if inside && !job.mount_points.contains(point) && point.is_dir() && !is_mounted(point)? {
+            bail!("{} não está montado (disco desconectado?): monte o disco antes de salvar o job", point.display());
+        }
+    }
+    Ok(())
+}

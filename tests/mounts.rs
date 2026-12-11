@@ -70,3 +70,25 @@ fn run_aborts_when_destination_mount_is_empty() {
     assert!(!bin.join("copied").exists());
     assert_eq!(RunState::load(&paths.state, "fotos").unwrap().unwrap().outcome, Outcome::Failed);
 }
+
+#[test]
+fn edit_with_unmounted_disk_keeps_protection() {
+    let root = tempfile::tempdir().unwrap();
+    let disk = root.path().join("disk");
+    fs::create_dir(&disk).unwrap();
+    let job = Job::new("fotos", root.path().join("src"), disk.clone(), Mode::Mirror);
+    let error = mounts::ensure_previous_mounted(&job, std::slice::from_ref(&disk)).unwrap_err().to_string();
+    assert!(error.contains("não está montado"), "{error}");
+    assert!(error.contains(disk.to_str().unwrap()), "{error}");
+}
+
+#[test]
+fn edit_ignores_points_the_job_no_longer_uses() {
+    let root = tempfile::tempdir().unwrap();
+    let disk = root.path().join("disk");
+    let other = root.path().join("other");
+    fs::create_dir(&disk).unwrap();
+    fs::create_dir(&other).unwrap();
+    let job = Job::new("fotos", root.path().join("src"), other, Mode::Mirror);
+    assert!(mounts::ensure_previous_mounted(&job, &[disk]).is_ok());
+}

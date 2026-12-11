@@ -167,6 +167,26 @@ pub fn deactivate(name: &str) -> Result<()> {
     Ok(())
 }
 
+pub fn installed_jobs(paths: &Paths) -> Result<Vec<String>> {
+    let mut names = Vec::new();
+    if !paths.systemd.is_dir() {
+        return Ok(names);
+    }
+    for entry in fs::read_dir(&paths.systemd)? {
+        let file = entry?.file_name().to_string_lossy().into_owned();
+        let name = ["rsync-tui@", "rsync-tui-watch@"]
+            .into_iter()
+            .find_map(|prefix| file.strip_prefix(prefix))
+            .and_then(|rest| rest.strip_suffix(".timer").or_else(|| rest.strip_suffix(".service.d")));
+        if let Some(name) = name.filter(|name| !name.is_empty()) {
+            if !names.iter().any(|known| known == name) {
+                names.push(name.to_string());
+            }
+        }
+    }
+    Ok(names)
+}
+
 pub fn next_run(name: &str) -> Option<String> {
     let value = systemctl(&["show", &timer_name(name), "--property=NextElapseUSecRealtime", "--value"]).ok()?;
     (!value.is_empty() && value != "n/a").then_some(value)
