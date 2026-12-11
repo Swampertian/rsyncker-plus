@@ -10,6 +10,7 @@ use crate::cli::{Changes, Cli, Command, Confirm};
 use crate::connection;
 use crate::daemon::{runner, watch};
 use crate::discover;
+use crate::doctor::{self, Level};
 use crate::hostkey;
 use crate::job::{self, Job, Mode, Schedule};
 use crate::linger;
@@ -73,6 +74,7 @@ pub fn execute(cli: Cli, paths: Paths, exe: PathBuf) -> Result<()> {
         Command::Disable { job } => set_enabled(&paths, &job, false, &exe, json),
         Command::TrustHost { target, fingerprint } => trust_host(&paths, &target, fingerprint.as_deref(), json),
         Command::Discover => discover(json),
+        Command::Doctor => run_doctor(json),
     }
 }
 
@@ -525,6 +527,26 @@ fn discover(json: bool) -> Result<()> {
         println!("{:<32} {}  ({origin})", device.endpoint, device.name);
     }
     println!("use como origem/destino completando o caminho, ex.: host:/pasta ou rsync://host/módulo");
+    Ok(())
+}
+
+fn run_doctor(json: bool) -> Result<()> {
+    let checks = doctor::run();
+    if json {
+        print_json(&json!({ "ok": !doctor::has_errors(&checks), "checks": checks }))?;
+    } else {
+        for check in &checks {
+            let level = match check.level {
+                Level::Ok => "ok",
+                Level::Warning => "aviso",
+                Level::Error => "erro",
+            };
+            println!("{level:<6} {:<8} {}", check.name, check.detail);
+        }
+    }
+    if doctor::has_errors(&checks) {
+        bail!("há problemas que impedem os jobs de rodar");
+    }
     Ok(())
 }
 

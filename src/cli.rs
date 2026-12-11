@@ -125,6 +125,8 @@ pub enum Command {
     },
     /// Busca dispositivos na rede (mDNS) e no ~/.ssh/config.
     Discover,
+    /// Confere rsync, systemd, linger, inotify e ssh.
+    Doctor,
 }
 
 #[derive(Args, Debug, Default, Clone)]
