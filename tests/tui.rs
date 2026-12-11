@@ -528,12 +528,15 @@ fn form_builds_remote_job_with_key() {
     type_text(&mut form, "/home/u/Fotos");
     focus(&mut form, Field::Destination);
     type_text(&mut form, "ana@nas:/backup/fotos");
+    let dir = tempfile::tempdir().unwrap();
+    let key_file = dir.path().join("id_backup");
+    std::fs::write(&key_file, "key").unwrap();
     focus(&mut form, Field::Credential);
-    type_text(&mut form, "/home/u/.ssh/id_backup");
+    type_text(&mut form, key_file.to_str().unwrap());
     let job = form.to_job().unwrap();
     let remote = job.remote.as_ref().unwrap();
     assert_eq!((remote.side, remote.protocol, remote.host.as_str()), (Side::Destination, Protocol::Ssh, "nas"));
-    assert_eq!(remote.identity.as_deref(), Some(std::path::Path::new("/home/u/.ssh/id_backup")));
+    assert_eq!(remote.identity.as_deref(), Some(key_file.as_path()));
     assert_eq!(job.destination, PathBuf::from("/backup/fotos"));
 }
 
@@ -552,7 +555,10 @@ fn form_rejects_watch_on_remote_source() {
 fn edit_shows_remote_address_and_detects_change() {
     let source = remote::parse("/home/u/Fotos").unwrap();
     let destination = remote::parse("rsync://bkp@nas/modulo").unwrap();
-    let job = Job::from_endpoints("fotos", source, destination, Mode::Copy, Some("/home/u/.senha".into())).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let password = dir.path().join(".senha");
+    std::fs::write(&password, "x").unwrap();
+    let job = Job::from_endpoints("fotos", source, destination, Mode::Copy, Some(password)).unwrap();
     let mut form = JobForm::edit(&job);
     assert_eq!(form.destination.value(), "rsync://bkp@nas/modulo");
     assert!(form.credential.value().ends_with(".senha"));
@@ -621,4 +627,28 @@ fn unknown_host_shows_fingerprint_prompt() {
     assert!(text.contains("SHA256:abc (ED25519)"));
     app.on_key(key(KeyCode::Esc));
     assert!(matches!(app.screen, Screen::Dashboard));
+}
+
+#[test]
+fn form_rejects_missing_key_file() {
+    let mut form = JobForm::new();
+    type_text(&mut form, "/home/u/Fotos");
+    focus(&mut form, Field::Destination);
+    type_text(&mut form, "ana@nas:/backup/fotos");
+    focus(&mut form, Field::Credential);
+    type_text(&mut form, "/nao/existe/id_backup");
+    assert!(form.credential_warning().is_none());
+    let error = form.to_job().unwrap_err().to_string();
+    assert!(error.contains("não existe"), "{error}");
+}
+
+#[test]
+fn form_warns_when_key_text_is_not_a_path() {
+    let mut form = JobForm::new();
+    focus(&mut form, Field::Credential);
+    assert!(form.credential_warning().is_none());
+    type_text(&mut form, "minhasenha123");
+    assert!(form.credential_warning().is_some());
+    form.credential.set("~/.ssh/id_ed25519");
+    assert!(form.credential_warning().is_none());
 }

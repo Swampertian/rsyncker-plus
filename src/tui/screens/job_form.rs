@@ -210,6 +210,11 @@ impl JobForm {
         let destination = remote::parse(destination).context("destino")?;
         let credential = self.credential.value().trim();
         let credential = (!credential.is_empty()).then(|| expand_home(credential));
+        if let Some(file) = &credential {
+            if !file.is_file() {
+                bail!("arquivo de chave/senha não existe: {}", file.display());
+            }
+        }
         let mut job = Job::from_endpoints(name, source, destination, self.mode, credential)?;
         job.schedule = self.schedule;
         job.on_change = self.on_change;
@@ -223,6 +228,14 @@ impl JobForm {
             job.cooldown_secs = original.cooldown_secs;
         }
         Ok(job)
+    }
+
+    pub fn credential_warning(&self) -> Option<&'static str> {
+        let value = self.credential.value().trim();
+        if value.is_empty() || value.starts_with('/') || value.starts_with('~') {
+            return None;
+        }
+        Some("isto não parece um caminho: informe o arquivo da chave ou da senha, não a senha em si")
     }
 
     pub fn changes_remote(&self, job: &Job) -> bool {
@@ -284,6 +297,9 @@ pub fn render(frame: &mut Frame, form: &JobForm, hits: &mut Hits) {
     if form.mode == Mode::Mirror {
         lines.push(Line::from("⚠ espelho apaga no destino o que não existir na origem").yellow());
     }
+    if let Some(warning) = form.credential_warning() {
+        lines.push(Line::from(format!("⚠ {warning}")).yellow());
+    }
     if let Some(error) = &form.error {
         lines.push(Line::from(format!("✗ {error}")).red());
     }
@@ -321,7 +337,7 @@ fn hint_of(field: Field) -> Option<&'static str> {
     match field {
         Field::Source => Some("local ou remoto: usuário@host:/caminho, rsync://host/módulo"),
         Field::Destination => Some("a pasta precisa existir · F2 busca dispositivos na rede"),
-        Field::Credential => Some("remoto: chave SSH privada ou arquivo de senha do rsync"),
+        Field::Credential => Some("caminho do arquivo: ~/.ssh/id_ed25519 (ssh) ou ~/.rsync.pass (rsync://)"),
         Field::OnChange => Some("roda sozinho quando algo muda na origem"),
         Field::Excludes => Some("separados por vírgula: .cache, *.tmp"),
         Field::Bwlimit => Some("vazio = sem limite"),
