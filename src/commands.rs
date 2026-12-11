@@ -12,6 +12,7 @@ use crate::daemon::{runner, watch};
 use crate::discover;
 use crate::hostkey;
 use crate::job::{self, Job, Mode, Schedule};
+use crate::linger;
 use crate::manage;
 use crate::paths::{Paths, expand_home, shorten_home};
 use crate::remote::{self, Endpoint, Protocol, Remote, Side};
@@ -140,6 +141,11 @@ fn save(paths: &Paths, exe: &Path, job: Job, original: Option<&Job>, confirm: &C
         None => manage::add(paths, job, exe)?,
         Some(_) => manage::update(paths, job, exe)?,
     };
+    if saved.enabled && saved.schedule.on_calendar().is_some() {
+        if let Some(warning) = linger::check() {
+            eprintln!("aviso: {warning}");
+        }
+    }
     if json {
         return print_json(&report::one(paths, &saved.name)?);
     }
