@@ -75,6 +75,7 @@ pub fn execute(cli: Cli, paths: Paths, exe: PathBuf) -> Result<()> {
         Command::TrustHost { target, fingerprint } => trust_host(&paths, &target, fingerprint.as_deref(), json),
         Command::Discover => discover(json),
         Command::Doctor => run_doctor(json),
+        Command::Uninstall { config, yes } => uninstall(&paths, config, yes, json),
     }
 }
 
@@ -527,6 +528,25 @@ fn discover(json: bool) -> Result<()> {
         println!("{:<32} {}  ({origin})", device.endpoint, device.name);
     }
     println!("use como origem/destino completando o caminho, ex.: host:/pasta ou rsync://host/módulo");
+    Ok(())
+}
+
+fn uninstall(paths: &Paths, config: bool, yes: bool, json: bool) -> Result<()> {
+    if !yes {
+        let extra = if config { " e a configuração dos jobs" } else { "" };
+        bail!("desinstalar desativa e apaga todos os timers, units e o estado{extra}; os arquivos copiados ficam. Repita com --yes para confirmar");
+    }
+    let done = manage::uninstall(paths, config)?;
+    if json {
+        return print_json(&json!({ "jobs": done.jobs, "config_removed": done.config_removed }));
+    }
+    println!("units e estado removidos ({} job(s))", done.jobs.len());
+    if done.config_removed {
+        println!("configuração dos jobs apagada");
+    } else {
+        println!("configuração mantida em {} (use --config para apagar)", shorten_home(&paths.jobs));
+    }
+    println!("falta só apagar o binário: {}", shorten_home(&std::env::current_exe()?));
     Ok(())
 }
 
