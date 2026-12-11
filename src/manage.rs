@@ -68,6 +68,7 @@ pub fn set_enabled(paths: &Paths, name: &str, enabled: bool, exe: &Path) -> Resu
 pub fn update(paths: &Paths, job: Job, exe: &Path) -> Result<Job> {
     let previous = Job::load(&paths.jobs, &job.name)?;
     let job = prepare(job)?;
+    crate::mounts::ensure_previous_mounted(&job, &previous.mount_points)?;
     job.save(&paths.jobs)?;
     if let Err(error) = systemd::write_units(paths, &job, exe).and_then(|()| systemd::apply(&job)) {
         let _ = previous.save(&paths.jobs);
@@ -110,9 +111,15 @@ pub fn uninstall(paths: &Paths, remove_config: bool) -> Result<Uninstalled> {
             }
         }
     }
+    for name in systemd::installed_jobs(paths)? {
+        if !jobs.contains(&name) {
+            jobs.push(name);
+        }
+    }
     jobs.sort();
     for name in &jobs {
         let _ = systemd::deactivate(name);
+        let _ = systemd::systemctl(&["stop", &systemd::service_name(name)]);
         systemd::remove_units(paths, name)?;
     }
     for template in [systemd::SERVICE_TEMPLATE, systemd::WATCH_TEMPLATE] {

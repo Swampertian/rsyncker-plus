@@ -1,3 +1,6 @@
+use std::path::PathBuf;
+
+use rsync_tui::job::{Job, Mode, Schedule};
 use rsync_tui::linger;
 
 #[test]
@@ -18,4 +21,17 @@ fn disabled_linger_warns_with_enable_command() {
 fn enabled_or_unknown_linger_does_not_warn() {
     assert!(linger::warning("Linger=yes\n", "ana").is_none());
     assert!(linger::warning("", "ana").is_none());
+}
+
+#[test]
+fn scheduled_and_on_change_jobs_need_linger() {
+    let mut job = Job::new("fotos", PathBuf::from("/a"), PathBuf::from("/b"), Mode::Copy);
+    assert!(!linger::needed(&job));
+    job.on_change = true;
+    assert!(linger::needed(&job));
+    job.on_change = false;
+    job.schedule = Schedule::Daily;
+    assert!(linger::needed(&job));
+    job.enabled = false;
+    assert!(!linger::needed(&job));
 }

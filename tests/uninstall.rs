@@ -99,3 +99,18 @@ fn config_flag_also_removes_jobs() {
     assert!(!setup.paths.jobs.parent().unwrap().exists());
     assert!(setup.paths.systemd.exists());
 }
+
+#[test]
+fn stops_running_copies_and_removes_orphan_timers() {
+    let setup = setup();
+    fs::write(setup.paths.systemd.join("rsync-tui@velho.timer"), "[Timer]\n").unwrap();
+    fs::create_dir_all(setup.paths.systemd.join("rsync-tui-watch@sumido.service.d")).unwrap();
+    let output = uninstall(&setup, &["--yes", "--json"]);
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["jobs"], serde_json::json!(["docs", "fotos", "sumido", "velho"]));
+    assert!(unit_files(&setup.paths).is_empty(), "{:?}", unit_files(&setup.paths));
+    let calls = fs::read_to_string(setup.root.path().join("bin/calls")).unwrap();
+    assert!(calls.contains("stop rsync-tui@fotos.service"), "{calls}");
+    assert!(calls.contains("disable --now rsync-tui@velho.timer"), "{calls}");
+}

@@ -1,6 +1,8 @@
 use std::env;
 use std::process::Command;
 
+use crate::job::Job;
+
 pub fn parse(output: &str) -> Option<bool> {
     output.lines().find_map(|line| match line.trim().strip_prefix("Linger=")? {
         "yes" => Some(true),
@@ -26,4 +28,8 @@ pub fn query(user: &str) -> Option<String> {
 pub fn check() -> Option<String> {
     let user = current_user();
     warning(&query(&user)?, &user)
+}
+
+pub fn needed(job: &Job) -> bool {
+    job.enabled && (job.schedule.on_calendar().is_some() || job.on_change)
 }

@@ -144,7 +144,7 @@ fn save(paths: &Paths, exe: &Path, job: Job, original: Option<&Job>, confirm: &C
         None => manage::add(paths, job, exe)?,
         Some(_) => manage::update(paths, job, exe)?,
     };
-    if saved.enabled && saved.schedule.on_calendar().is_some() {
+    if linger::needed(&saved) {
         if let Some(warning) = linger::check() {
             eprintln!("aviso: {warning}");
         }
