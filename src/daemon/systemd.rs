@@ -9,6 +9,8 @@ use crate::job::Job;
 use crate::paths::Paths;
 use crate::remote::Side;
 
+pub const MIN_VERSION: u32 = 212;
+
 pub const SERVICE_TEMPLATE: &str = "rsync-tui@.service";
 pub const WATCH_TEMPLATE: &str = "rsync-tui-watch@.service";
 
