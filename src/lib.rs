@@ -1,5 +1,6 @@
 pub mod cli;
 pub mod commands;
+pub mod connection;
 pub mod daemon;
 pub mod discover;
 pub mod hostkey;

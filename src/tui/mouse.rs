@@ -10,6 +10,7 @@ pub enum Target {
     Submit,
     Cancel,
     Discover,
+    Test,
     Confirm,
     Reject,
 }
