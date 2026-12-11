@@ -89,3 +89,44 @@ fn auth_error_is_explained() {
     let error = browser(&dir).entries().unwrap_err().to_string();
     assert!(error.contains("acesso negado pelo SSH"), "{error}");
 }
+
+fn fake_ssh(dir: &tempfile_dir::Dir, script: &str) -> PathBuf {
+    let bin = dir.path.join("ssh");
+    fs::write(&bin, format!("#!/bin/sh\n{script}\n")).unwrap();
+    fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
+    bin
+}
+
+#[test]
+fn ssh_starts_at_absolute_home() {
+    let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = fake_rsync("case \"$*\" in\n*nas:/home/ana) echo 'drwxr-xr-x 4,096 2024/01/02 10:00:00 Fotos';;\nesac");
+    let ssh = fake_ssh(&dir, "echo /home/ana");
+    let mut browser = browser(&dir).with_ssh(ssh);
+    browser.open().unwrap();
+    assert_eq!(browser.path, PathBuf::from("/home/ana"));
+    assert_eq!(browser.entries().unwrap(), vec!["Fotos"]);
+    browser.enter("Fotos");
+    let selection = browser.selection();
+    assert_eq!(selection, "nas:/home/ana/Fotos");
+    assert!(rsync_tui::remote::parse(&selection).is_ok());
+}
+
+#[test]
+fn daemon_starts_at_module_list() {
+    let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = fake_rsync("true");
+    let ssh = fake_ssh(&dir, "exit 1");
+    let mut browser = Browser::new(remote(Protocol::Daemon)).with_program(dir.path.join("rsync")).with_ssh(ssh);
+    browser.open().unwrap();
+    assert_eq!(browser.path, PathBuf::new());
+}
+
+#[test]
+fn home_lookup_error_is_explained() {
+    let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = fake_rsync("true");
+    let ssh = fake_ssh(&dir, "echo 'ana@nas: Permission denied (publickey).' >&2; exit 255");
+    let error = browser(&dir).with_ssh(ssh).open().unwrap_err().to_string();
+    assert!(error.contains("acesso negado pelo SSH"), "{error}");
+}
