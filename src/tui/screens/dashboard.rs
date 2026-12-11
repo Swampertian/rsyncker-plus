@@ -140,6 +140,7 @@ fn footer_line(area: Rect, hits: &mut Hits) -> Line<'static> {
         ("espaço", "ativar/desativar", Action::Toggle),
         ("r", "rodar agora", Action::RunNow),
         ("d", "prévia", Action::Preview),
+        ("l", "logs", Action::Logs),
         ("x", "remover", Action::Remove),
         ("q", "sair", Action::Quit),
     ];
