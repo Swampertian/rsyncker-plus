@@ -4,7 +4,7 @@ use std::process::{Child, Stdio};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 
 use crate::job::{Job, Mode};
 use crate::remote::rsync_command;
@@ -263,4 +263,59 @@ pub fn outcome(exit_code: i32) -> Outcome {
         24 => Outcome::Warning,
         _ => Outcome::Failed,
     }
+}
+
+pub const MIN_VERSION: (u32, u32) = (3, 1);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Version {
+    Rsync(u32, u32, u32),
+    OpenRsync,
+    Unknown,
+}
+
+pub fn parse_version(text: &str) -> Version {
+    if text.contains("openrsync") {
+        return Version::OpenRsync;
+    }
+    for line in text.lines() {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        if words.first() != Some(&"rsync") {
+            continue;
+        }
+        let Some(position) = words.iter().position(|word| *word == "version") else {
+            continue;
+        };
+        let Some(number) = words.get(position + 1) else {
+            continue;
+        };
+        let mut parts = number.trim_start_matches('v').split('.').map(|part| part.chars().take_while(char::is_ascii_digit).collect::<String>());
+        let mut next = || parts.next().and_then(|part| part.parse().ok());
+        if let (Some(major), Some(minor)) = (next(), next()) {
+            return Version::Rsync(major, minor, next().unwrap_or(0));
+        }
+    }
+    Version::Unknown
+}
+
+pub fn check_version(version: Version) -> Result<()> {
+    let (min_major, min_minor) = MIN_VERSION;
+    match version {
+        Version::OpenRsync => bail!("openrsync não é suportado: instale o rsync original (samba.org) {min_major}.{min_minor} ou mais novo"),
+        Version::Rsync(major, minor, patch) if (major, minor) < MIN_VERSION => {
+            bail!("rsync {major}.{minor}.{patch} é antigo demais: atualize para {min_major}.{min_minor} ou mais novo")
+        }
+        _ => Ok(()),
+    }
+}
+
+pub fn installed_version() -> Version {
+    match rsync_command().arg("--version").stdin(Stdio::null()).output() {
+        Ok(output) if output.status.success() => parse_version(&String::from_utf8_lossy(&output.stdout)),
+        _ => Version::Unknown,
+    }
+}
+
+pub fn ensure_supported() -> Result<()> {
+    check_version(installed_version())
 }
