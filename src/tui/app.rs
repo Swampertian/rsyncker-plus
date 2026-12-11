@@ -18,6 +18,7 @@ use crate::tui::mouse::{Hits, Target};
 use crate::tui::screens::browse::{self, Browse};
 use crate::tui::screens::discover::{self, Discover};
 use crate::tui::screens::job_form::{FormEvent, JobForm};
+use crate::tui::screens::logs::{self, Logs};
 use crate::tui::screens::preview::{self, Preview};
 use crate::tui::screens::run::{self, RunView};
 use crate::tui::screens::{confirm, dashboard, job_form};
@@ -37,6 +38,7 @@ pub enum Action {
     Remove,
     RunNow,
     Preview,
+    Logs,
     Refresh,
 }
 
@@ -54,6 +56,7 @@ impl Action {
             KeyCode::Char('x') | KeyCode::Delete => Action::Remove,
             KeyCode::Char('r') => Action::RunNow,
             KeyCode::Char('d') => Action::Preview,
+            KeyCode::Char('l') => Action::Logs,
             KeyCode::F(5) => Action::Refresh,
             _ => return None,
         })
@@ -106,6 +109,7 @@ pub enum Screen {
     Run(Box<RunView>),
     Discover(Box<Discover>),
     Browse(Box<Browse>),
+    Logs(Box<Logs>),
 }
 
 pub struct App {
@@ -169,6 +173,7 @@ impl App {
             Screen::Run(view) => run::render(frame, view, &mut self.hits),
             Screen::Discover(view) => discover::render(frame, view, &mut self.hits),
             Screen::Browse(view) => browse::render(frame, view, &mut self.hits),
+            Screen::Logs(view) => logs::render(frame, view, &mut self.hits),
         }
     }
 
@@ -188,6 +193,7 @@ impl App {
             Screen::Discover(view) => view.update(),
             Screen::Form(form) => form.update(),
             Screen::Browse(view) => view.update(),
+            Screen::Logs(view) => view.update(),
             _ => {}
         }
     }
@@ -258,6 +264,14 @@ impl App {
                 KeyCode::Enter => view.enter(),
                 KeyCode::Backspace | KeyCode::Left => view.back(),
                 KeyCode::Char('s') => self.yes(),
+                KeyCode::Esc | KeyCode::Char('q') => self.back(),
+                _ => {}
+            },
+            Screen::Logs(view) => match key.code {
+                KeyCode::Up | KeyCode::Char('k') => view.scroll_by(-1),
+                KeyCode::Down | KeyCode::Char('j') => view.scroll_by(1),
+                KeyCode::PageUp => view.scroll_by(-10),
+                KeyCode::PageDown => view.scroll_by(10),
                 KeyCode::Esc | KeyCode::Char('q') => self.back(),
                 _ => {}
             },
@@ -364,6 +378,7 @@ impl App {
             Screen::Preview(preview) => preview.scroll_by(delta * 3),
             Screen::Discover(view) => view.move_by(delta),
             Screen::Browse(view) => view.move_by(delta),
+            Screen::Logs(view) => view.scroll_by(delta * 3),
             Screen::Confirm { .. } | Screen::Run(_) => {}
         }
     }
@@ -455,6 +470,11 @@ impl App {
             Action::Preview => {
                 if let Some(job) = self.selected_job() {
                     self.screen = Screen::Preview(Box::new(Preview::start(job, None)));
+                }
+            }
+            Action::Logs => {
+                if let Some(job) = self.selected_job() {
+                    self.screen = Screen::Logs(Box::new(Logs::start(&job.name)));
                 }
             }
         }
