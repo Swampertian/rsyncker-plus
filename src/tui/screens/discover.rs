@@ -99,7 +99,7 @@ pub fn render(frame: &mut Frame, view: &Discover, hits: &mut Hits) {
     frame.render_widget(Paragraph::new(lines), inner);
 
     let keys = Rect { y: inner.y + inner.height.saturating_sub(1), height: 1, ..inner };
-    let items = [("↑↓", "escolher", None), ("Enter", "usar", Some(Target::Confirm)), ("Esc", "voltar", Some(Target::Reject))];
+    let items = [("↑↓", "escolher", None), ("Enter", "usar", Some(Target::Confirm)), ("b", "pastas", None), ("Esc", "voltar", Some(Target::Reject))];
     frame.render_widget(key_hints(keys, &items, hits), keys);
 }
 

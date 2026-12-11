@@ -1,3 +1,4 @@
+pub mod browse;
 pub mod confirm;
 pub mod dashboard;
 pub mod discover;
