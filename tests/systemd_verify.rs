@@ -70,3 +70,22 @@ fn minimum_systemd_version_covers_persistent_timers() {
     let timer = systemd::timer_unit(&jobs(tempfile::tempdir().unwrap().path())[0]).unwrap();
     assert!(timer.contains("Persistent=true"));
 }
+
+#[test]
+#[ignore = "usado por script/systemd-matrix.sh"]
+fn export_units_for_matrix() {
+    let dir = std::env::var_os("UNITS_DIR").expect("defina UNITS_DIR");
+    let root = Path::new(&dir);
+    let exe = std::env::var_os("UNITS_EXE").unwrap_or_else(|| "/usr/local/bin/rsync-tui".into());
+    let paths = Paths { jobs: root.join("jobs"), state: root.join("state"), systemd: root.join("units") };
+    let mut names = Vec::new();
+    for job in jobs(root) {
+        systemd::write_units(&paths, &job, Path::new(&exe)).unwrap();
+        names.push(systemd::service_name(&job.name));
+        names.push(systemd::timer_name(&job.name));
+        if job.on_change {
+            names.push(systemd::watch_name(&job.name));
+        }
+    }
+    fs::write(root.join("units.txt"), names.join("\n") + "\n").unwrap();
+}
