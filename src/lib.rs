@@ -4,6 +4,7 @@ pub mod commands;
 pub mod connection;
 pub mod daemon;
 pub mod discover;
+pub mod doctor;
 pub mod hostkey;
 pub mod job;
 pub mod linger;
