@@ -127,6 +127,15 @@ pub enum Command {
     Discover,
     /// Confere rsync, systemd, linger, inotify e ssh.
     Doctor,
+    /// Remove todas as units e o estado; a configuração dos jobs só sai com --config.
+    Uninstall {
+        /// Também apaga a configuração dos jobs.
+        #[arg(long)]
+        config: bool,
+        /// Confirma a desinstalação.
+        #[arg(long)]
+        yes: bool,
+    },
 }
 
 #[derive(Args, Debug, Default, Clone)]

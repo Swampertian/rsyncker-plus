@@ -92,3 +92,44 @@ pub fn list(paths: &Paths) -> Result<Vec<Entry>> {
         })
         .collect()
 }
+
+pub struct Uninstalled {
+    pub jobs: Vec<String>,
+    pub config_removed: bool,
+}
+
+pub fn uninstall(paths: &Paths, remove_config: bool) -> Result<Uninstalled> {
+    let mut jobs = Vec::new();
+    if paths.jobs.is_dir() {
+        for entry in fs::read_dir(&paths.jobs)? {
+            let path = entry?.path();
+            if path.extension().is_some_and(|ext| ext == "toml") {
+                if let Some(name) = path.file_stem().and_then(|stem| stem.to_str()) {
+                    jobs.push(name.to_string());
+                }
+            }
+        }
+    }
+    jobs.sort();
+    for name in &jobs {
+        let _ = systemd::deactivate(name);
+        systemd::remove_units(paths, name)?;
+    }
+    for template in [systemd::SERVICE_TEMPLATE, systemd::WATCH_TEMPLATE] {
+        let unit = paths.systemd.join(template);
+        if unit.exists() {
+            fs::remove_file(unit)?;
+        }
+    }
+    let _ = systemd::systemctl(&["daemon-reload"]);
+    if paths.state.exists() {
+        fs::remove_dir_all(&paths.state)?;
+    }
+    if remove_config && paths.jobs.exists() {
+        fs::remove_dir_all(&paths.jobs)?;
+        if let Some(parent) = paths.jobs.parent() {
+            let _ = fs::remove_dir(parent);
+        }
+    }
+    Ok(Uninstalled { jobs, config_removed: remove_config })
+}
