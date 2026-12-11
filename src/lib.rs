@@ -6,6 +6,7 @@ pub mod daemon;
 pub mod discover;
 pub mod hostkey;
 pub mod job;
+pub mod linger;
 pub mod manage;
 pub mod paths;
 pub mod remote;
