@@ -15,6 +15,7 @@ use crate::paths::Paths;
 use crate::remote::Side;
 use crate::state::RunState;
 use crate::tui::mouse::{Hits, Target};
+use crate::tui::screens::browse::{self, Browse};
 use crate::tui::screens::discover::{self, Discover};
 use crate::tui::screens::job_form::{FormEvent, JobForm};
 use crate::tui::screens::preview::{self, Preview};
@@ -104,6 +105,7 @@ pub enum Screen {
     Preview(Box<Preview>),
     Run(Box<RunView>),
     Discover(Box<Discover>),
+    Browse(Box<Browse>),
 }
 
 pub struct App {
@@ -166,6 +168,7 @@ impl App {
             Screen::Preview(preview) => preview::render(frame, preview, &mut self.hits),
             Screen::Run(view) => run::render(frame, view, &mut self.hits),
             Screen::Discover(view) => discover::render(frame, view, &mut self.hits),
+            Screen::Browse(view) => browse::render(frame, view, &mut self.hits),
         }
     }
 
@@ -184,6 +187,7 @@ impl App {
             }
             Screen::Discover(view) => view.update(),
             Screen::Form(form) => form.update(),
+            Screen::Browse(view) => view.update(),
             _ => {}
         }
     }
@@ -244,6 +248,16 @@ impl App {
                 KeyCode::Up | KeyCode::Char('k') => view.move_by(-1),
                 KeyCode::Down | KeyCode::Char('j') => view.move_by(1),
                 KeyCode::Enter => self.yes(),
+                KeyCode::Char('b') => self.open_browse(),
+                KeyCode::Esc | KeyCode::Char('q') => self.back(),
+                _ => {}
+            },
+            Screen::Browse(view) => match key.code {
+                KeyCode::Up | KeyCode::Char('k') => view.move_by(-1),
+                KeyCode::Down | KeyCode::Char('j') => view.move_by(1),
+                KeyCode::Enter => view.enter(),
+                KeyCode::Backspace | KeyCode::Left => view.back(),
+                KeyCode::Char('s') => self.yes(),
                 KeyCode::Esc | KeyCode::Char('q') => self.back(),
                 _ => {}
             },
@@ -276,6 +290,11 @@ impl App {
             Screen::Discover(_) => {
                 if let Screen::Discover(view) = mem::replace(&mut self.screen, Screen::Dashboard) {
                     self.screen = Screen::Form(view.choose());
+                }
+            }
+            Screen::Browse(_) => {
+                if let Screen::Browse(view) = mem::replace(&mut self.screen, Screen::Dashboard) {
+                    self.screen = Screen::Form(view.finish());
                 }
             }
             Screen::Preview(preview) if preview.host.is_some() => {
@@ -319,6 +338,7 @@ impl App {
                 self.screen = Screen::Run(view);
             }
             Screen::Discover(view) => self.screen = Screen::Form(view.form),
+            Screen::Browse(view) => self.screen = Screen::Form(view.form),
             _ => {}
         }
     }
@@ -343,6 +363,7 @@ impl App {
             Screen::Form(form) => form.move_focus(delta),
             Screen::Preview(preview) => preview.scroll_by(delta * 3),
             Screen::Discover(view) => view.move_by(delta),
+            Screen::Browse(view) => view.move_by(delta),
             Screen::Confirm { .. } | Screen::Run(_) => {}
         }
     }
@@ -466,6 +487,16 @@ impl App {
             form.focus = 1;
         }
         self.screen = Screen::Discover(Box::new(Discover::start(form)));
+    }
+
+    fn open_browse(&mut self) {
+        let Screen::Discover(view) = mem::replace(&mut self.screen, Screen::Dashboard) else {
+            return;
+        };
+        match view.devices.get(view.selected).cloned() {
+            Some(device) => self.screen = Screen::Browse(Box::new(Browse::start(view.form, &device))),
+            None => self.screen = Screen::Discover(view),
+        }
     }
 
     fn save(&mut self, mut form: Box<JobForm>, job: Job) {

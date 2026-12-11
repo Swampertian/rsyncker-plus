@@ -84,6 +84,7 @@ pub fn list_dirs_with(program: &Path, remote: &Remote, path: &Path) -> Result<Ve
     Ok(parse_list(&stdout))
 }
 
+#[derive(Debug)]
 pub struct Browser {
     pub remote: Remote,
     pub path: PathBuf,
@@ -108,6 +109,18 @@ impl Browser {
         let names = list_dirs_with(&self.program, &self.remote, &self.path)?;
         self.cache.insert(self.path.clone(), names.clone());
         Ok(names)
+    }
+
+    pub fn cached(&self) -> Option<&Vec<String>> {
+        self.cache.get(&self.path)
+    }
+
+    pub fn store(&mut self, path: PathBuf, names: Vec<String>) {
+        self.cache.insert(path, names);
+    }
+
+    pub fn program(&self) -> &Path {
+        &self.program
     }
 
     pub fn enter(&mut self, name: &str) {
