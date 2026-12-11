@@ -99,6 +99,7 @@ pub fn preflight(job: &mut Job) -> Result<()> {
         }
         job.destination = fs::canonicalize(&job.destination).with_context(|| format!("não foi possível resolver destino: {}", job.destination.display()))?;
     }
+    crate::mounts::ensure_mounted(job)?;
     match &job.remote {
         None if job.source.starts_with(&job.destination) || job.destination.starts_with(&job.source) => {
             bail!("origem e destino não podem ser iguais nem um dentro do outro após resolver links simbólicos")
