@@ -31,7 +31,7 @@ pub fn run_with(paths: &Paths, name: &str, opts: Options, execute: impl FnOnce(&
             started_at,
             finished_at: state::now(),
             exit_code: -1,
-            outcome: Outcome::Failed,
+            outcome: if skippable(&job, &err) { Outcome::Skipped } else { Outcome::Failed },
             files_transferred: 0,
             files_deleted: 0,
             bytes_transferred: 0,
@@ -42,6 +42,10 @@ pub fn run_with(paths: &Paths, name: &str, opts: Options, execute: impl FnOnce(&
 
     state.save(&paths.state, name)?;
     Ok(state)
+}
+
+fn skippable(job: &Job, error: &anyhow::Error) -> bool {
+    job.remote.as_ref().is_some_and(|remote| remote.side == Side::Source) && error.downcast_ref::<remote::Unreachable>().is_some()
 }
 
 pub fn dry_run(mut job: Job, cancel: &Cancel, on_line: impl FnMut(&str)) -> Result<RunState> {

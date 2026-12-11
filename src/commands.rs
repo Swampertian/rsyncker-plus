@@ -255,6 +255,7 @@ fn run(paths: &Paths, name: &str, progress: bool, json: bool) -> Result<()> {
         match state.outcome {
             Outcome::Success => println!("concluído: {totals}"),
             Outcome::Warning => println!("concluído com avisos ({}): {totals}", state.message.clone().unwrap_or_default()),
+            Outcome::Skipped => println!("pulado: {}", state.message.clone().unwrap_or_default()),
             Outcome::Failed => {}
         }
     }
@@ -334,6 +335,7 @@ fn last_run_text(last_run: Option<&RunState>) -> String {
     let outcome = match run.outcome {
         Outcome::Success => "ok",
         Outcome::Warning => "avisos",
+        Outcome::Skipped => "pulado",
         Outcome::Failed => "falhou",
     };
     let ago = state::format_ago(run.finished_at, state::now());
