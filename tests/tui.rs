@@ -547,8 +547,7 @@ fn form_rejects_watch_on_remote_source() {
     focus(&mut form, Field::Destination);
     type_text(&mut form, "/home/u/copia");
     form.on_change = true;
-    let job = form.to_job().unwrap();
-    assert!(job.validate().is_err());
+    assert_eq!(form.to_job().unwrap_err().to_string(), rsync_tui::job::ON_CHANGE_REMOTE);
 }
 
 #[test]
@@ -651,4 +650,30 @@ fn form_warns_when_key_text_is_not_a_path() {
     assert!(form.credential_warning().is_some());
     form.credential.set("~/.ssh/id_ed25519");
     assert!(form.credential_warning().is_none());
+}
+
+#[test]
+fn on_change_is_locked_for_remote_source() {
+    let (_root, mut app) = app_with_job();
+    app.on_key(key(KeyCode::Char('n')));
+    let Screen::Form(form) = &mut app.screen else {
+        panic!("form deveria abrir");
+    };
+    form.source.set("nas:/dados");
+    form.destination.set("/b");
+    form.name.set("puxar");
+    focus(form, Field::OnChange);
+    form.on_key(key(KeyCode::Char(' ')));
+    assert!(!form.on_change);
+    assert!(screen_text(&mut app).contains("não (travado: origem remota)"));
+
+    let Screen::Form(form) = &mut app.screen else {
+        panic!("form deveria continuar aberto");
+    };
+    form.on_change = true;
+    app.on_key(ctrl('s'));
+    let Screen::Form(form) = &app.screen else {
+        panic!("form deveria continuar aberto");
+    };
+    assert_eq!(form.error.as_deref(), Some(rsync_tui::job::ON_CHANGE_REMOTE));
 }

@@ -237,12 +237,18 @@ impl Job {
         if self.remote.is_none() && (self.source.starts_with(&self.destination) || self.destination.starts_with(&self.source)) {
             bail!("origem e destino não podem ser iguais nem um dentro do outro");
         }
+        self.check_on_change()
+    }
+
+    pub fn check_on_change(&self) -> Result<()> {
         if self.on_change && !self.is_local(Side::Source) {
-            bail!("'ao alterar' só funciona com origem local");
+            bail!("{ON_CHANGE_REMOTE}");
         }
         Ok(())
     }
 }
+
+pub const ON_CHANGE_REMOTE: &str = "'ao alterar' não funciona com origem remota: só origem local pode ser vigiada; use a agenda para buscar do remoto";
 
 pub fn validate_name(name: &str) -> Result<()> {
     let valid = !name.is_empty() && name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_');

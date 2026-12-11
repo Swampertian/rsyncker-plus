@@ -67,7 +67,7 @@ pub enum Command {
         /// Limite de banda em KB/s.
         #[arg(long)]
         bwlimit: Option<u32>,
-        /// Também roda quando algo muda na origem.
+        /// Também roda quando algo muda na origem (só origem local).
         #[arg(long)]
         on_change: bool,
         /// Chave SSH privada (ssh) ou arquivo de senha (rsync://) do lado remoto.
@@ -155,7 +155,7 @@ pub struct Changes {
     /// Limite de banda em KB/s (0 = sem limite).
     #[arg(long)]
     pub bwlimit: Option<u32>,
-    /// Liga ou desliga o disparo quando algo muda na origem.
+    /// Liga ou desliga o disparo quando algo muda na origem (só origem local).
     #[arg(long, value_name = "true|false")]
     pub on_change: Option<bool>,
     /// Nova chave SSH ou arquivo de senha.

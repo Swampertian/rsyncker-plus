@@ -159,7 +159,7 @@ impl JobForm {
                 let next = if forward { i + 1 } else { i + all.len() - 1 };
                 self.schedule = all[next % all.len()];
             }
-            Field::OnChange if forward || backward => self.on_change = !self.on_change,
+            Field::OnChange if forward || backward => self.on_change = !self.on_change && !self.source_is_remote(),
             Field::Mode | Field::Schedule | Field::OnChange => {}
             Field::Name if !self.is_new() => {}
             Field::Name => {
@@ -194,6 +194,10 @@ impl JobForm {
         }
     }
 
+    pub fn source_is_remote(&self) -> bool {
+        matches!(remote::parse(self.source.value().trim()), Ok(remote::Endpoint::Remote(_)))
+    }
+
     pub fn to_job(&self) -> Result<Job> {
         let source = self.source.value().trim();
         let destination = self.destination.value().trim();
@@ -218,6 +222,7 @@ impl JobForm {
         let mut job = Job::from_endpoints(name, source, destination, self.mode, credential)?;
         job.schedule = self.schedule;
         job.on_change = self.on_change;
+        job.check_on_change()?;
         job.excludes = self.excludes.value().split(',').map(str::trim).filter(|p| !p.is_empty()).map(String::from).collect();
         let bwlimit = self.bwlimit.value().trim();
         job.bwlimit_kbps = if bwlimit.is_empty() { None } else { Some(bwlimit.parse().context("limite de banda deve ser um número (KB/s)")?) };
@@ -274,6 +279,7 @@ pub fn render(frame: &mut Frame, form: &JobForm, hits: &mut Hits) {
         let value = match field {
             Field::Mode => choice(mode_label(form.mode), focused),
             Field::Schedule => choice(schedule_label(form.schedule), focused),
+            Field::OnChange if form.source_is_remote() && !form.on_change => Span::styled("não (travado: origem remota)", Style::new().fg(Color::DarkGray)),
             Field::OnChange => choice(if form.on_change { "sim" } else { "não" }, focused),
             _ => {
                 let input = input_of(form, *field);
