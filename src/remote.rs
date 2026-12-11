@@ -252,7 +252,11 @@ fn quote(text: &OsString) -> OsString {
 }
 
 pub fn rsync_command() -> Command {
-    let mut command = Command::new("rsync");
+    rsync_command_with(Path::new("rsync"))
+}
+
+pub fn rsync_command_with(program: &Path) -> Command {
+    let mut command = Command::new(program);
     if env::var_os("RSYNC_PASSWORD").is_none() {
         command.env("RSYNC_PASSWORD", "");
     }
