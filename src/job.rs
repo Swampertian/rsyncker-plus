@@ -62,6 +62,8 @@ pub struct Job {
     pub cooldown_secs: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub remote: Option<Remote>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mount_points: Vec<PathBuf>,
 }
 
 fn enabled_by_default() -> bool {
@@ -96,6 +98,7 @@ impl Job {
             max_wait_secs: default_max_wait(),
             cooldown_secs: default_cooldown(),
             remote: None,
+            mount_points: Vec::new(),
         }
     }
 

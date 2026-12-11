@@ -8,6 +8,7 @@ pub mod hostkey;
 pub mod job;
 pub mod linger;
 pub mod manage;
+pub mod mounts;
 pub mod paths;
 pub mod remote;
 pub mod report;

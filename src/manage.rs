@@ -24,6 +24,7 @@ pub fn prepare(mut job: Job) -> Result<Job> {
         }
     }
     job.validate()?;
+    crate::mounts::record(&mut job)?;
     Ok(job)
 }
 
