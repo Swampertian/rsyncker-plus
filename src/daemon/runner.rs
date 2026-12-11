@@ -85,6 +85,7 @@ pub fn acquire_lock(paths: &Paths, name: &str) -> Result<File> {
 }
 
 pub fn preflight(job: &mut Job) -> Result<()> {
+    rsync::ensure_supported()?;
     if job.is_local(Side::Source) {
         if !job.source.is_dir() {
             bail!("origem não existe: {}", job.source.display());
