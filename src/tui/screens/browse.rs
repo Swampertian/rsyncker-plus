@@ -15,7 +15,7 @@ use crate::tui::mouse::Hits;
 use crate::tui::screens::job_form::JobForm;
 use crate::tui::view::{centered, key_hints};
 
-type Loaded = (PathBuf, Result<Vec<String>, String>);
+type Loaded = (PathBuf, PathBuf, Result<Vec<String>, String>);
 
 #[derive(Debug)]
 pub struct Browse {
@@ -61,10 +61,19 @@ impl Browse {
         let (sender, receiver) = mpsc::channel();
         let remote = self.browser.remote.clone();
         let program = self.browser.program().to_path_buf();
-        let path = self.browser.path.clone();
+        let ssh = self.browser.ssh().to_path_buf();
+        let needs_start = self.browser.needs_start();
+        let requested = self.browser.path.clone();
         thread::spawn(move || {
-            let result = browser::list_dirs_with(&program, &remote, &path).map_err(|error| format!("{error:#}"));
-            let _ = sender.send((path, result));
+            let path = if needs_start { browser::start_path_with(&ssh, &remote) } else { Ok(requested.clone()) };
+            let (path, result) = match path {
+                Ok(path) => {
+                    let result = browser::list_dirs_with(&program, &remote, &path);
+                    (path, result)
+                }
+                Err(error) => (requested.clone(), Err(error)),
+            };
+            let _ = sender.send((requested, path, result.map_err(|error| format!("{error:#}"))));
         });
         self.pending = Some(receiver);
     }
@@ -74,14 +83,15 @@ impl Browse {
             return;
         };
         match pending.try_recv() {
-            Ok((path, Ok(names))) => {
+            Ok((requested, path, Ok(names))) => {
                 self.browser.store(path.clone(), names.clone());
-                if path == self.browser.path {
+                if requested == self.browser.path {
+                    self.browser.set_path(path);
                     self.entries = names;
                 }
                 self.pending = None;
             }
-            Ok((_, Err(error))) => {
+            Ok((_, _, Err(error))) => {
                 self.error = Some(error);
                 self.pending = None;
             }

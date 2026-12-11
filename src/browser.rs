@@ -1,12 +1,12 @@
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 
-use crate::remote::{self, Remote};
+use crate::remote::{self, Protocol, Remote};
 
 const TIMEOUT: Duration = Duration::from_secs(20);
 
@@ -84,22 +84,74 @@ pub fn list_dirs_with(program: &Path, remote: &Remote, path: &Path) -> Result<Ve
     Ok(parse_list(&stdout))
 }
 
+pub fn remote_home_with(ssh: &Path, remote: &Remote) -> Result<PathBuf> {
+    let output = Command::new(ssh)
+        .args(remote.ssh_options())
+        .args(["-o", "StrictHostKeyChecking=yes"])
+        .arg(remote.destination())
+        .arg("pwd")
+        .stdin(Stdio::null())
+        .output()
+        .context("não foi possível executar ssh (está instalado?)")?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        bail!("{}", remote::explain(&stderr).unwrap_or_else(|| remote::last_line(&stderr)));
+    }
+    let home = PathBuf::from(String::from_utf8_lossy(&output.stdout).trim());
+    if !home.is_absolute() {
+        bail!("não foi possível descobrir a pasta inicial no host {}", remote.host);
+    }
+    Ok(home)
+}
+
+pub fn start_path_with(ssh: &Path, remote: &Remote) -> Result<PathBuf> {
+    match remote.protocol {
+        Protocol::Ssh => remote_home_with(ssh, remote),
+        Protocol::Daemon => Ok(PathBuf::new()),
+    }
+}
+
 #[derive(Debug)]
 pub struct Browser {
     pub remote: Remote,
     pub path: PathBuf,
     program: PathBuf,
+    ssh: PathBuf,
     cache: HashMap<PathBuf, Vec<String>>,
 }
 
 impl Browser {
     pub fn new(remote: Remote) -> Self {
-        Browser { remote, path: PathBuf::new(), program: PathBuf::from("rsync"), cache: HashMap::new() }
+        Browser { remote, path: PathBuf::new(), program: PathBuf::from("rsync"), ssh: PathBuf::from("ssh"), cache: HashMap::new() }
     }
 
     pub fn with_program(mut self, program: PathBuf) -> Self {
         self.program = program;
         self
+    }
+
+    pub fn with_ssh(mut self, ssh: PathBuf) -> Self {
+        self.ssh = ssh;
+        self
+    }
+
+    pub fn needs_start(&self) -> bool {
+        self.path.as_os_str().is_empty() && self.remote.protocol == Protocol::Ssh
+    }
+
+    pub fn open(&mut self) -> Result<()> {
+        if self.needs_start() {
+            self.path = start_path_with(&self.ssh, &self.remote)?;
+        }
+        Ok(())
+    }
+
+    pub fn set_path(&mut self, path: PathBuf) {
+        self.path = path;
+    }
+
+    pub fn ssh(&self) -> &Path {
+        &self.ssh
     }
 
     pub fn entries(&mut self) -> Result<Vec<String>> {
