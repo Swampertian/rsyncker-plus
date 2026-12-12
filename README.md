@@ -1,7 +1,6 @@
 # Rsyncker
 
-Folder sync for Linux desktops: a terminal UI on top of `rsync`, with
-schedules and "on change" triggers handled by systemd user units.
+Terminal UI on top of `rsync`, with schedules and "on change" triggers handled by systemd user units.
 
 What this do?
 
